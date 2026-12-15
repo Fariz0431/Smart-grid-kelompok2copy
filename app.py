@@ -904,7 +904,7 @@ if menu == "1. Project Overview":
     with col2:
         st.subheader("🏗️ Diagram Arsitektur Hybrid System (Model E)")
         st.graphviz_chart(
-            """
+            r"""
         digraph G {
             bgcolor="transparent";
             rankdir=TB;

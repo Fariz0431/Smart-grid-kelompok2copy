@@ -18,7 +18,7 @@ st.set_page_config(
     layout="wide",
 )
 
-# Styling SCADA Control Room + bingkai rapi untuk gambar PNG laporan
+# Styling SCADA Control Room + pengaturan font metrik agar tidak terpotong di layar proyektor
 st.markdown(
     """
     <style>
@@ -27,6 +27,15 @@ st.markdown(
         border: 1px solid #26344F;
         padding: 12px 14px;
         border-radius: 10px;
+    }
+    [data-testid="stMetricLabel"] {
+        font-size: 0.82rem !important;
+    }
+    [data-testid="stMetricValue"] {
+        font-size: 1.55rem !important;
+    }
+    [data-testid="stMetricDelta"] {
+        font-size: 0.75rem !important;
     }
     .status-banner {
         padding: 14px 18px;
@@ -62,62 +71,78 @@ st.markdown(
     unsafe_allow_html=True,
 )
 
-# Mapping nama kolom internal dataset ke istilah operasional kelistrikan yang mudah dipahami
+# Pemetaan kolom internal dataset UCI 471 (tau1..4, p1..4, g1..4) ke istilah operasional kelistrikan
+# Node 1 = Pembangkit Utama (G1), Node 2-4 = Konsumen 1-3 (C1-C3)
 FEATURE_LABELS = {
     "tau1": "Waktu Reaksi Pembangkit (detik)",
-    "tau2": "Waktu Reaksi Konsumen 2 (detik)",
-    "tau3": "Waktu Reaksi Konsumen 3 (detik)",
-    "tau4": "Waktu Reaksi Konsumen 4 (detik)",
+    "tau2": "Waktu Reaksi Konsumen 1 (detik)",
+    "tau3": "Waktu Reaksi Konsumen 2 (detik)",
+    "tau4": "Waktu Reaksi Konsumen 3 (detik)",
     "p1": "Daya Suplai Pembangkit (MW)",
-    "p2": "Beban Daya Konsumen 2 (MW)",
-    "p3": "Beban Daya Konsumen 3 (MW)",
-    "p4": "Beban Daya Konsumen 4 (MW)",
+    "p2": "Beban Daya Konsumen 1 (MW)",
+    "p3": "Beban Daya Konsumen 2 (MW)",
+    "p4": "Beban Daya Konsumen 3 (MW)",
     "g1": "Kepekaan / Elastisitas Pembangkit (1/detik)",
-    "g2": "Kepekaan / Elastisitas Konsumen 2 (1/detik)",
-    "g3": "Kepekaan / Elastisitas Konsumen 3 (1/detik)",
-    "g4": "Kepekaan / Elastisitas Konsumen 4 (1/detik)",
+    "g2": "Kepekaan / Elastisitas Konsumen 1 (1/detik)",
+    "g3": "Kepekaan / Elastisitas Konsumen 2 (1/detik)",
+    "g4": "Kepekaan / Elastisitas Konsumen 3 (1/detik)",
 }
 
 SHORT_LABELS = {
     "tau1": "Waktu Reaksi Pembangkit",
-    "tau2": "Waktu Reaksi Konsumen 2",
-    "tau3": "Waktu Reaksi Konsumen 3",
-    "tau4": "Waktu Reaksi Konsumen 4",
+    "tau2": "Waktu Reaksi Konsumen 1",
+    "tau3": "Waktu Reaksi Konsumen 2",
+    "tau4": "Waktu Reaksi Konsumen 3",
     "p1": "Suplai Daya Pembangkit",
-    "p2": "Beban Konsumen 2",
-    "p3": "Beban Konsumen 3",
-    "p4": "Beban Konsumen 4",
+    "p2": "Beban Konsumen 1",
+    "p3": "Beban Konsumen 2",
+    "p4": "Beban Konsumen 3",
     "g1": "Kepekaan Pembangkit",
-    "g2": "Kepekaan Konsumen 2",
-    "g3": "Kepekaan Konsumen 3",
-    "g4": "Kepekaan Konsumen 4",
+    "g2": "Kepekaan Konsumen 1",
+    "g3": "Kepekaan Konsumen 2",
+    "g4": "Kepekaan Konsumen 3",
+}
+
+COMPACT_LABELS = {
+    "tau1": "Reaksi G1",
+    "tau2": "Reaksi C1",
+    "tau3": "Reaksi C2",
+    "tau4": "Reaksi C3",
+    "p1": "Suplai G1",
+    "p2": "Beban C1",
+    "p3": "Beban C2",
+    "p4": "Beban C3",
+    "g1": "Peka G1",
+    "g2": "Peka C1",
+    "g3": "Peka C2",
+    "g4": "Peka C3",
 }
 
 FEATURE_DICT_DF = pd.DataFrame(
     [
         {
             "Parameter Jaringan": "Waktu Reaksi Node (4 Node)",
-            "Peran": "Pembangkit & Konsumen 2–4",
+            "Peran": "Pembangkit & Konsumen 1–3",
             "Rentang": "0.5 – 10.0 detik",
             "Pengaruh ke Stabilitas": "Makin lama → respons makin lambat → risiko Unstable meningkat",
         },
         {
             "Parameter Jaringan": "Daya Suplai Pembangkit",
-            "Peran": "Pembangkit Utama (Node 1)",
-            "Rentang": "1.5 – 6.0 MW",
+            "Peran": "Pembangkit Utama (G1)",
+            "Rentang": "1.5 – 6.0 MW (skala simulasi)",
             "Pengaruh ke Stabilitas": "Memenuhi keseimbangan daya: total suplai pembangkit = total beban konsumen",
         },
         {
             "Parameter Jaringan": "Beban Konsumsi Daya",
-            "Peran": "Konsumen 2–4",
-            "Rentang": "-2.0 – -0.5 MW",
+            "Peran": "Konsumen 1–3 (C1–C3)",
+            "Rentang": "-2.0 – -0.5 MW (skala simulasi)",
             "Pengaruh ke Stabilitas": "Nilai negatif menandakan daya aktif yang diserap/dikonsumsi pelanggan",
         },
         {
-            "Parameter Jaringan": "Koefisien Kepekaan / Elastisitas",
-            "Peran": "Pembangkit & Konsumen 2–4",
+            "Parameter Jaringan": "Koefisien Kepekaan / Elastisitas Respons",
+            "Peran": "Pembangkit & Konsumen 1–3",
             "Rentang": "0.05 – 1.00 (1/detik)",
-            "Pengaruh ke Stabilitas": "Makin tinggi → kepekaan fluktuasi tinggi → risiko Unstable meningkat",
+            "Pengaruh ke Stabilitas": "Makin tinggi → respons adaptasi makin agresif terhadap fluktuasi → risiko osilasi (Unstable) meningkat",
         },
     ]
 )
@@ -338,6 +363,7 @@ def draw_star_topology(raw_vals: dict, decision: str):
         x0, y0 = coords[1]
         x1, y1 = coords[k]
         flow = abs(raw_vals[f"p{k}"])
+        cons_idx = k - 1
         fig.add_trace(
             go.Scatter(
                 x=[x0, x1],
@@ -345,7 +371,7 @@ def draw_star_topology(raw_vals: dict, decision: str):
                 mode="lines",
                 line=dict(width=2 + flow * 3.5, color="#38BDF8"),
                 hoverinfo="text",
-                text=f"Aliran Daya Pembangkit → Konsumen {k}: {abs(raw_vals[f'p{k}']):.2f} MW",
+                text=f"Aliran Daya Pembangkit → Konsumen {cons_idx}: {flow:.2f} MW",
                 showlegend=False,
             )
         )
@@ -357,13 +383,16 @@ def draw_star_topology(raw_vals: dict, decision: str):
         if k == 1:
             col = STATUS_COLORS[decision]
             lbl = f"<b>G1</b><br>{raw_vals['p1']:.2f} MW"
-            role = "Pembangkit Utama (Generator)"
+            role = "Pembangkit Utama (G1)"
             daya_lbl = "Suplai Daya"
+            extra_info = f"<br>Status Global Grid: <b>{decision.upper()}</b>"
         else:
+            cons_idx = k - 1
             col = "#e74c3c" if node_stress > 0.7 else "#f1c40f" if node_stress > 0.45 else "#2ecc71"
-            lbl = f"<b>C{k}</b><br>{raw_vals[f'p{k}']:.2f} MW"
-            role = f"Konsumen {k}"
+            lbl = f"<b>C{cons_idx}</b><br>{raw_vals[f'p{k}']:.2f} MW"
+            role = f"Konsumen {cons_idx} (C{cons_idx})"
             daya_lbl = "Beban Konsumsi"
+            extra_info = ""
         xs.append(x)
         ys.append(y)
         colors.append(col)
@@ -373,7 +402,7 @@ def draw_star_topology(raw_vals: dict, decision: str):
             f"<b>{role}</b><br>{daya_lbl}: {raw_vals[f'p{k}']:.2f} MW<br>"
             f"Waktu Reaksi: {raw_vals[f'tau{k}']:.2f} detik<br>"
             f"Kepekaan Respons: {raw_vals[f'g{k}']:.2f} (1/detik)<br>"
-            f"Indeks Stres Node: {node_stress:.2f}"
+            f"Indeks Stres Lokal: {node_stress:.2f}{extra_info}"
         )
 
     fig.add_trace(
@@ -546,11 +575,17 @@ def find_stabilization_plan(raw_vals: dict, all_feats: list):
     return False, *best_fallback
 
 
+def mark_manual_preset():
+    st.session_state["preset"] = "Manual"
+    st.session_state["real_sample_info"] = None
+
+
 def apply_stabilization_to_sliders(cand: dict):
     for i in range(1, 5):
         st.session_state[f"tau{i}"] = float(np.clip(cand[f"tau{i}"], 0.5, 10.0))
         st.session_state[f"g{i}"] = float(np.clip(cand[f"g{i}"], 0.05, 1.0))
     st.session_state["preset"] = "Manual"
+    st.session_state["real_sample_info"] = None
 
 
 def compute_local_sensitivity(scaled_df: pd.DataFrame, sel_feats: list, base_prob: float) -> pd.DataFrame:
@@ -653,16 +688,25 @@ def run_fault_simulation(fault_type: str, severity: float, all_feats_tuple: tupl
     all_feats = list(all_feats_tuple)
     affected_nodes = {
         "Beban Puncak Serentak (Semua Node)": [1, 2, 3, 4],
-        "Keterlambatan Respons Pembangkit (Node 1)": [1],
-        "Gangguan Konsumen Tunggal (Node 2)": [2],
-        "Kegagalan Ganda (Node 2 & Node 3)": [2, 3],
+        "Keterlambatan Respons Pembangkit (G1)": [1],
+        "Gangguan Konsumen Tunggal (Konsumen 1)": [2],
+        "Kegagalan Ganda (Konsumen 1 & Konsumen 2)": [2, 3],
     }[fault_type]
+    is_peak_load = fault_type == "Beban Puncak Serentak (Semua Node)"
 
     def build_step_input(lvl_val: float, nodes: list, damped: bool):
         sim = {f"tau{i}": 1.8 for i in range(1, 5)}
         sim.update({f"g{i}": 0.18 for i in range(1, 5)})
-        sim.update({"p2": -1.25, "p3": -1.25, "p4": -1.25, "p1": 3.75})
-        eff_lvl = lvl_val * 0.48 if (damped and lvl_val > 0.40) else lvl_val
+        # Peredaman Auto-Droop bertahap di atas ambang 0.30 (kurva halus tanpa patahan, puncak tertahan di ~0.41)
+        eff_lvl = 0.30 + (lvl_val - 0.30) * 0.18 if (damped and lvl_val > 0.30) else lvl_val
+
+        # Permintaan beban puncak pelanggan tetap naik mengikuti lvl_val; Auto-Droop meredam respons kendali (tau & g)
+        if is_peak_load:
+            load_each = round(-min(2.0, 1.05 + lvl_val * 0.90), 3)
+            sim.update({"p2": load_each, "p3": load_each, "p4": load_each, "p1": round(-3.0 * load_each, 3)})
+        else:
+            sim.update({"p2": -1.25, "p3": -1.25, "p4": -1.25, "p1": 3.75})
+
         for n in nodes:
             sim[f"tau{n}"] = 0.5 + eff_lvl * 9.3
             sim[f"g{n}"] = 0.05 + eff_lvl * 0.92
@@ -691,6 +735,7 @@ def run_fault_simulation(fault_type: str, severity: float, all_feats_tuple: tupl
             {
                 "Waktu (t)": idx + 1,
                 "Fase": phases[idx],
+                "Suplai Total (MW)": raw_steps[idx]["p1"],
                 "Risk Tanpa Proteksi": fz_r["risk_score"],
                 "Status Tanpa Proteksi": fz_r["decision"],
                 "Risk Dengan Proteksi": fz_p["risk_score"],
@@ -760,6 +805,11 @@ def load_real_sample(mode: str):
         st.session_state[f"p{i}"] = float(np.clip(round(row[f"p{i}"], 2), -2.0, -0.5))
     st.session_state["p1"] = float(np.clip(round(row["p1"], 2), 1.5, 6.0))
     st.session_state["preset"] = "Manual"
+    st.session_state["real_sample_info"] = {
+        "mode": mode,
+        "stabf": str(row["stabf"]).upper(),
+        "stab": float(row["stab"]),
+    }
 
 
 # ---------------------------------------------------------------------------
@@ -814,13 +864,13 @@ if menu == "1. Project Overview":
     k1.metric("Dataset Simulasi", "10.000 Sampel", "UCI ID 471 (85:15)", delta_color="off")
     k2.metric("Parameter Terpilih GA", f"{len(model_D['selected_features'])} / 12", "Model D Terdeploy", delta_color="off")
     k3.metric(
-        "Accuracy Model D (Terdeploy)",
+        "Accuracy (Model D)",
         f"{m_d['accuracy']*100:.2f}%",
         f"5-run: {mean_acc_d:.2f}±{std_acc_d:.2f}%" if mean_acc_d is not None else f"F1-U {m_d['f1_score']*100:.2f}%",
         delta_color="off",
     )
     k4.metric(
-        "FNR Model D (Terdeploy)",
+        "FNR (Model D)",
         f"{m_d['fnr']*100:.2f}%",
         f"5-run: {mean_fnr_d:.2f}±{std_fnr_d:.2f}%" if mean_fnr_d is not None else "Unstable Lolos",
         delta_color="off",
@@ -845,7 +895,7 @@ if menu == "1. Project Overview":
         )
         st.subheader("🎯 Latar Belakang Masalah & Dataset")
         st.write(
-            "Kestabilan jaringan listrik pintar (Smart Grid) 4-node star (1 pembangkit, 3 konsumen) dipengaruhi oleh "
+            "Kestabilan jaringan listrik pintar (Smart Grid) 4-node star (1 pembangkit utama dan 3 konsumen) dipengaruhi oleh "
             "waktu reaksi masing-masing node, keseimbangan antara suplai daya pembangkit dan beban konsumen (hukum kekekalan daya), "
             "serta koefisien kepekaan/elastisitas respons tiap node. Dataset UCI ID 471 memiliki 10.000 simulasi dengan ketidakseimbangan "
             "kelas (63.8% Unstable vs 36.2% Stable), sehingga evaluasi mengutamakan Precision, Recall, F1-Score kelas Unstable, dan FNR selain Accuracy."
@@ -914,7 +964,7 @@ elif menu == "2. Dataset Explorer":
         with col_b:
             st.subheader("Korelasi Antar Parameter")
             corr = df_raw.drop(columns=["stab", "stabf"]).corr()
-            corr_named = corr.rename(index=SHORT_LABELS, columns=SHORT_LABELS)
+            corr_named = corr.rename(index=COMPACT_LABELS, columns=COMPACT_LABELS)
             fig_corr = px.imshow(corr_named, color_continuous_scale="RdBu_r", zmin=-1, zmax=1, aspect="auto", template="plotly_dark")
             fig_corr.update_layout(paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="#151E32")
             st.plotly_chart(fig_corr, use_container_width=True)
@@ -1065,13 +1115,17 @@ elif menu == "5. Neural Network (MLP)":
     m_f1, s_f1 = get_model_multirun_stats(extra["runs"], "D", "f1_score")
     m_fnr, s_fnr = get_model_multirun_stats(extra["runs"], "D", "fnr")
 
-    c1, c2, c3, c4, c5, c6 = st.columns(6)
-    c1.metric("Total Parameter", f"{m_d['n_params']:,}", f"{len(model_D['selected_features'])} input grid", delta_color="off")
-    c2.metric("Accuracy (Terdeploy)", f"{m_d['accuracy']*100:.2f}%", f"5-run: {m_acc:.2f}±{s_acc:.2f}%" if m_acc is not None else None, delta_color="off")
-    c3.metric("Precision-U (Terdeploy)", f"{m_d['precision']*100:.2f}%", f"5-run: {m_pre:.2f}±{s_pre:.2f}%" if m_pre is not None else None, delta_color="off")
-    c4.metric("Recall-U (Terdeploy)", f"{m_d['recall']*100:.2f}%", f"5-run: {m_rec:.2f}±{s_rec:.2f}%" if m_rec is not None else None, delta_color="off")
-    c5.metric("F1-U (Terdeploy)", f"{m_d['f1_score']*100:.2f}%", f"5-run: {m_f1:.2f}±{s_f1:.2f}%" if m_f1 is not None else None, delta_color="off")
-    c6.metric("FNR (Terdeploy)", f"{m_d['fnr']*100:.2f}%", f"5-run: {m_fnr:.2f}±{s_fnr:.2f}%" if m_fnr is not None else None, delta_color="off")
+    # Layout 2 baris x 3 kolom agar angka metrik dan rentang 5-run tidak terpotong di layar proyektor
+    r1_c1, r1_c2, r1_c3 = st.columns(3)
+    r1_c1.metric("Total Parameter Bobot", f"{m_d['n_params']:,}", f"{len(model_D['selected_features'])} input grid", delta_color="off")
+    r1_c2.metric("Accuracy (Terdeploy)", f"{m_d['accuracy']*100:.2f}%", f"5-run: {m_acc:.2f}±{s_acc:.2f}%" if m_acc is not None else None, delta_color="off")
+    r1_c3.metric("FNR (Terdeploy)", f"{m_d['fnr']*100:.2f}%", f"5-run: {m_fnr:.2f}±{s_fnr:.2f}%" if m_fnr is not None else None, delta_color="off")
+
+    r2_c1, r2_c2, r2_c3 = st.columns(3)
+    r2_c1.metric("Precision-U (Terdeploy)", f"{m_d['precision']*100:.2f}%", f"5-run: {m_pre:.2f}±{s_pre:.2f}%" if m_pre is not None else None, delta_color="off")
+    r2_c2.metric("Recall-U (Terdeploy)", f"{m_d['recall']*100:.2f}%", f"5-run: {m_rec:.2f}±{s_rec:.2f}%" if m_rec is not None else None, delta_color="off")
+    r2_c3.metric("F1-U (Terdeploy)", f"{m_d['f1_score']*100:.2f}%", f"5-run: {m_f1:.2f}±{s_f1:.2f}%" if m_f1 is not None else None, delta_color="off")
+
     st.caption(
         "Angka besar = hasil Model D terdeploy (run terbaik menurut CV data latih); label bawah = rata-rata ± std dari 5 run independen. "
         "Kelas positif = Unstable (kelas risiko)."
@@ -1209,6 +1263,10 @@ elif menu == "7. Prediction & Simulation":
     all_feats = model_A["selected_features"]
     sel_feats = model_D["selected_features"]
     st.session_state.setdefault("scenario_log", [])
+    st.session_state.setdefault("preset", "Manual")
+    st.session_state.setdefault("real_sample_info", None)
+    if "tau1" not in st.session_state:
+        st.session_state["real_sample_info"] = None
 
     # --- TAB 1 ---
     with tab1:
@@ -1228,6 +1286,7 @@ elif menu == "7. Prediction & Simulation":
                 for i in range(1, 5):
                     st.session_state[f"tau{i}"] = float(p[0])
                     st.session_state[f"g{i}"] = float(p[1])
+                st.session_state["real_sample_info"] = None
 
         for i in range(1, 5):
             st.session_state.setdefault(f"tau{i}", 5.0)
@@ -1248,28 +1307,42 @@ elif menu == "7. Prediction & Simulation":
                 b2.button("🟡 Sampel Borderline", on_click=load_real_sample, args=("borderline",), use_container_width=True)
                 b3.button("🔴 Sampel Unstable Nyata", on_click=load_real_sample, args=("unstable",), use_container_width=True)
 
+        sample_info = st.session_state.get("real_sample_info")
+        if sample_info:
+            mode_lbl = {"stable": "Stable Nyata", "borderline": "Borderline", "unstable": "Unstable Nyata"}.get(sample_info["mode"], "Nyata")
+            st.info(
+                f"📌 **Sampel {mode_lbl} UCI 471 Dimuat** — Label Aktual Dataset: **{sample_info['stabf']}** "
+                f"(Nilai Indeks Stabilitas Asli `stab` = `{sample_info['stab']:+.4f}`; nilai < 0 = Stable, ≥ 0 = Unstable)."
+            )
+
         auto_balance = st.checkbox("Terapkan Hukum Kekekalan Daya (Suplai Pembangkit = Total Beban Konsumen)", value=True)
         c1, c2, c3 = st.columns(3)
         raw_vals = {}
         with c1:
             st.markdown("**Waktu Reaksi Node (detik)**")
             for i in range(1, 5):
-                lbl = "Pembangkit" if i == 1 else f"Konsumen {i}"
-                raw_vals[f"tau{i}"] = st.slider(f"Waktu Reaksi {lbl} (detik)", 0.5, 10.0, step=0.1, key=f"tau{i}")
+                lbl = "Pembangkit" if i == 1 else f"Konsumen {i - 1}"
+                raw_vals[f"tau{i}"] = st.slider(
+                    f"Waktu Reaksi {lbl} (detik)", 0.5, 10.0, step=0.1, key=f"tau{i}", on_change=mark_manual_preset
+                )
         with c2:
             st.markdown("**Suplai & Beban Daya Aktif (MW)**")
             for i in range(2, 5):
-                raw_vals[f"p{i}"] = st.slider(f"Beban Konsumen {i} (MW)", -2.0, -0.5, step=0.05, key=f"p{i}")
+                raw_vals[f"p{i}"] = st.slider(
+                    f"Beban Konsumen {i - 1} (MW)", -2.0, -0.5, step=0.05, key=f"p{i}", on_change=mark_manual_preset
+                )
             if auto_balance:
                 raw_vals["p1"] = round(-(raw_vals["p2"] + raw_vals["p3"] + raw_vals["p4"]), 4)
                 st.metric("Suplai Pembangkit (Otomatis Seimbang)", f"{raw_vals['p1']:.2f} MW")
             else:
-                raw_vals["p1"] = st.slider("Suplai Pembangkit (MW)", 1.5, 6.0, step=0.1, key="p1")
+                raw_vals["p1"] = st.slider("Suplai Pembangkit (MW)", 1.5, 6.0, step=0.1, key="p1", on_change=mark_manual_preset)
         with c3:
             st.markdown("**Kepekaan / Elastisitas Respons (1/detik)**")
             for i in range(1, 5):
-                lbl = "Pembangkit" if i == 1 else f"Konsumen {i}"
-                raw_vals[f"g{i}"] = st.slider(f"Kepekaan {lbl} (1/detik)", 0.05, 1.0, step=0.02, key=f"g{i}")
+                lbl = "Pembangkit" if i == 1 else f"Konsumen {i - 1}"
+                raw_vals[f"g{i}"] = st.slider(
+                    f"Kepekaan {lbl} (1/detik)", 0.05, 1.0, step=0.02, key=f"g{i}", on_change=mark_manual_preset
+                )
 
         input_df = pd.DataFrame([raw_vals])[all_feats]
         scaled_df = pd.DataFrame(scaler.transform(input_df), columns=all_feats)
@@ -1314,7 +1387,7 @@ elif menu == "7. Prediction & Simulation":
                 sc1.metric("P(Unstable) Target", f"{p_new*100:.2f}%", f"{(p_new - prob_unstable)*100:+.2f} pp", delta_color="inverse")
                 sc2.metric("Risk Score Target", f"{fz_new['risk_score']} / 100", f"{fz_new['risk_score'] - fuzzy_out['risk_score']:+.1f}", delta_color="inverse")
                 sc3.metric(
-                    "Rata-rata Reaksi / Kepekaan Baru",
+                    "Target Reaksi / Kepekaan",
                     f"{np.mean([cand[f'tau{i}'] for i in range(1,5)]):.2f}s / {np.mean([cand[f'g{i}'] for i in range(1,5)]):.2f}",
                 )
                 with sc4:
@@ -1333,6 +1406,10 @@ elif menu == "7. Prediction & Simulation":
             st.plotly_chart(draw_plotly_gauge(fuzzy_out["risk_score"], decision), use_container_width=True)
         with v2:
             st.plotly_chart(draw_star_topology(raw_vals, decision), use_container_width=True)
+            st.caption(
+                "Keterangan warna topologi: Lingkaran pusat G1 (Pembangkit) mencerminkan status global jaringan; "
+                "lingkaran C1–C3 (Konsumen 1–3) mencerminkan tingkat stres lokal masing-masing konsumen."
+            )
 
         cmp_rows = []
         for nm, mdl in (("A Baseline", model_A), ("B GA+NN", model_B), ("C PSO+NN", model_C), ("D GA+PSO+NN", model_D)):
@@ -1458,7 +1535,7 @@ elif menu == "7. Prediction & Simulation":
 
         with st_c:
             st.subheader("💾 Log Perbandingan Skenario & Ekspor Laporan Diagnosa")
-            lg1, lg2, lg3, lg4 = st.columns([2, 1, 1, 1.3])
+            lg1, lg2, lg3, lg4 = st.columns([2, 1, 1, 1.4])
             scen_name = lg1.text_input("Nama Skenario", value=f"Skenario {len(st.session_state['scenario_log']) + 1} ({decision})", label_visibility="collapsed")
             if lg2.button("💾 Simpan Skenario", use_container_width=True):
                 unique_name = make_unique_scenario_name(scen_name, st.session_state["scenario_log"])
@@ -1477,7 +1554,7 @@ elif menu == "7. Prediction & Simulation":
                 st.session_state["scenario_log"] = []
             report_html = build_incident_report_html(raw_vals, prob_unstable, fuzzy_out, cmp_rows, stab_summary)
             lg4.download_button(
-                "📄 Unduh Laporan (HTML/PDF)",
+                "📄 Unduh Laporan (HTML — Cetak ke PDF)",
                 data=report_html,
                 file_name=f"laporan_smart_grid_{decision.lower()}.html",
                 mime="text/html",
@@ -1499,7 +1576,7 @@ elif menu == "7. Prediction & Simulation":
             else:
                 st.info("Klik **Simpan Skenario** untuk mencatat kondisi awal, lalu ubah slider atau jalankan Auto-Stabilizer dan simpan lagi untuk membandingkannya secara berdampingan.")
 
-    # --- TAB 2: BATCH CSV + CONTOH CSV + SPINNER ---
+    # --- TAB 2: BATCH CSV + CONTOH CSV + VALIDASI FILE RUSAK & NaN + SPINNER ---
     with tab2:
         st.subheader("Prediksi Batch & Audit Risiko dari File CSV")
         if df_raw is not None:
@@ -1512,18 +1589,35 @@ elif menu == "7. Prediction & Simulation":
             )
 
         uploaded = st.file_uploader(
-            "Upload file CSV dataset jaringan (12 parameter waktu reaksi, daya aktif, dan kepekaan respons)",
+            "Upload file CSV dataset jaringan (12 kolom UCI: tau1..tau4, p1..p4, g1..g4)",
             type=["csv"],
         )
         if uploaded is not None:
             with st.spinner("Memproses prediksi Model D & evaluasi Mamdani Fuzzy..."):
-                batch_df = pd.read_csv(uploaded)
+                try:
+                    batch_df = pd.read_csv(uploaded)
+                except Exception as e:
+                    st.error(f"Gagal membaca file CSV (file kosong atau format rusak): {e}")
+                    st.stop()
+
+                if batch_df.empty:
+                    st.warning("File CSV yang diunggah kosong (tidak memiliki baris data).")
+                    st.stop()
                 missing_cols = [c for c in all_feats if c not in batch_df.columns]
                 if missing_cols:
                     st.error(f"Kolom wajib tidak ditemukan di CSV: {', '.join(missing_cols)}")
                     st.stop()
+
                 batch_df = batch_df.reset_index(drop=True)
-                X_b = batch_df[all_feats]
+                X_b = batch_df[all_feats].apply(pd.to_numeric, errors="coerce")
+                nan_cols = [c for c in all_feats if X_b[c].isnull().any()]
+                if nan_cols:
+                    st.error(
+                        f"Ditemukan nilai kosong (NaN) atau non-numerik pada kolom: {', '.join(nan_cols)}. "
+                        "Mohon lengkapi atau bersihkan data CSV sebelum diunggah kembali."
+                    )
+                    st.stop()
+
                 X_b_scaled = pd.DataFrame(scaler.transform(X_b), columns=all_feats)
                 probs = predict_prob_unstable_batch(model_D, X_b_scaled)
 
@@ -1560,7 +1654,7 @@ elif menu == "7. Prediction & Simulation":
             st.dataframe(view_df.head(100), use_container_width=True)
             st.download_button("Unduh Hasil Prediksi CSV", out_df.to_csv(index=False), "hasil_prediksi_smart_grid.csv", "text/csv")
 
-    # --- TAB 3: FAULT INJECTION (CACHED) ---
+    # --- TAB 3: FAULT INJECTION (CACHED + SMOOTH AUTO-DROOP + REAL LOAD SCALING) ---
     with tab3:
         st.subheader("⏱️ Simulasi Injeksi Gangguan (Fault Injection) & Proteksi Otomatis")
         fc1, fc2, fc3 = st.columns([1.6, 1.2, 1.2])
@@ -1568,9 +1662,9 @@ elif menu == "7. Prediction & Simulation":
             "Jenis Skenario Gangguan:",
             [
                 "Beban Puncak Serentak (Semua Node)",
-                "Keterlambatan Respons Pembangkit (Node 1)",
-                "Gangguan Konsumen Tunggal (Node 2)",
-                "Kegagalan Ganda (Node 2 & Node 3)",
+                "Keterlambatan Respons Pembangkit (G1)",
+                "Gangguan Konsumen Tunggal (Konsumen 1)",
+                "Kegagalan Ganda (Konsumen 1 & Konsumen 2)",
             ],
         )
         severity = fc2.slider("Intensitas Gangguan Puncak", 0.55, 1.0, 0.92, 0.05)
@@ -1583,7 +1677,9 @@ elif menu == "7. Prediction & Simulation":
         peak_prot = float(tl_df["Risk Dengan Proteksi"].max())
         m1.metric("Puncak Risiko (Tanpa Proteksi)", f"{peak_raw:.1f} / 100")
         m2.metric("Puncak Risiko (Dengan Proteksi)", f"{peak_prot:.1f} / 100", f"{peak_prot - peak_raw:+.1f}", delta_color="inverse")
-        m3.metric("Node Terdampak", ", ".join("Pembangkit (Node 1)" if n == 1 else f"Konsumen {n}" for n in affected_nodes))
+        node_val = "Semua Node (4)" if len(affected_nodes) == 4 else ", ".join("G1" if n == 1 else f"C{n - 1}" for n in affected_nodes)
+        node_sub = ", ".join("Pembangkit" if n == 1 else f"Konsumen {n - 1}" for n in affected_nodes)
+        m3.metric("Node Terdampak", node_val, node_sub, delta_color="off")
 
         fig_tl = go.Figure()
         fig_tl.add_hrect(y0=0, y1=30, fillcolor="rgba(46,204,113,0.10)", line_width=0)
@@ -1613,8 +1709,8 @@ elif menu == "7. Prediction & Simulation":
         )
         st.plotly_chart(fig_tl, use_container_width=True)
         st.caption(
-            "Catatan: Skenario proteksi Auto-Droop adalah simulasi ilustratif di sisi dashboard (meredam lonjakan stres sekitar 52% saat gangguan melewati ambang) "
-            "untuk mendemonstrasikan respons Model E, terpisah dari evaluasi benchmark ilmiah A–E di Halaman 8."
+            "Catatan: Skenario proteksi Auto-Droop adalah simulasi ilustratif di sisi dashboard (meredam kelebihan stres kendali secara progresif di atas ambang 30% "
+            "saat beban pelanggan tetap naik) untuk mendemonstrasikan respons Model E, terpisah dari evaluasi benchmark ilmiah A–E di Halaman 8."
         )
         st.dataframe(tl_df, use_container_width=True)
 
@@ -1861,3 +1957,4 @@ elif menu == "8. Model Comparison (A-E)":
         "Model E menambahkan lapisan keputusan fuzzy (4 level risiko) di atas Model D; metriknya dihitung dengan "
         "pemetaan {Unstable, Critical} → unstable."
     )
+Reviewing source code architecture and file length

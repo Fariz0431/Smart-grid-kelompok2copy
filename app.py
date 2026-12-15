@@ -910,13 +910,13 @@ if menu == "1. Project Overview":
             rankdir=TB;
             node [shape=box, style="rounded,filled", fontname="Helvetica", fontsize=10];
             edge [color="#94A3B8"];
-            D [label="1. Dataset UCI ID 471\\n(10.000 sampel, 12 parameter fisik)", fillcolor="#1E3A5F", color="#38BDF8", fontcolor="white"];
-            P [label="2. Preprocessing & Splitting\\n(Drop 'stab', Stratified 85:15, StandardScaler)", fillcolor="#14532D", color="#4ADE80", fontcolor="white"];
-            GA [label="3. Genetic Algorithm (GA)\\n(Seleksi Parameter Grid Paling Informatif)", fillcolor="#713F12", color="#FACC15", fontcolor="white"];
-            PSO [label="4. Particle Swarm Optimization (PSO)\\n(Optimasi Hidden Units, LR & Alpha MLP)", fillcolor="#4C1D95", color="#C084FC", fontcolor="white"];
-            NN [label="5. Multi-Layer Perceptron (MLP)\\n(Prediksi Probabilitas Stable vs Unstable)", fillcolor="#7F1D1D", color="#F87171", fontcolor="white"];
-            FZ [label="6. Mamdani Fuzzy Inference System\\n(Output: Secure | Alert | Unstable | Critical)", fillcolor="#134E4A", color="#2DD4BF", fontcolor="white"];
-            UI [label="7. SCADA Decision Dashboard\\n(Topologi, Peta Kontur 2D, 3D Surface & Auto-Stabilizer)", fillcolor="#1E293B", color="#94A3B8", fontcolor="white"];
+            D [label="1. Dataset UCI ID 471\n(10.000 sampel, 12 parameter fisik)", fillcolor="#1E3A5F", color="#38BDF8", fontcolor="white"];
+            P [label="2. Preprocessing & Splitting\n(Drop 'stab', Stratified 85:15, StandardScaler)", fillcolor="#14532D", color="#4ADE80", fontcolor="white"];
+            GA [label="3. Genetic Algorithm (GA)\n(Seleksi Parameter Grid Paling Informatif)", fillcolor="#713F12", color="#FACC15", fontcolor="white"];
+            PSO [label="4. Particle Swarm Optimization (PSO)\n(Optimasi Hidden Units, LR & Alpha MLP)", fillcolor="#4C1D95", color="#C084FC", fontcolor="white"];
+            NN [label="5. Multi-Layer Perceptron (MLP)\n(Prediksi Probabilitas Stable vs Unstable)", fillcolor="#7F1D1D", color="#F87171", fontcolor="white"];
+            FZ [label="6. Mamdani Fuzzy Inference System\n(Output: Secure | Alert | Unstable | Critical)", fillcolor="#134E4A", color="#2DD4BF", fontcolor="white"];
+            UI [label="7. SCADA Decision Dashboard\n(Topologi, Peta Kontur 2D, 3D Surface & Auto-Stabilizer)", fillcolor="#1E293B", color="#94A3B8", fontcolor="white"];
             D -> P -> GA -> PSO -> NN -> FZ -> UI;
         }
         """
@@ -1957,4 +1957,3 @@ elif menu == "8. Model Comparison (A-E)":
         "Model E menambahkan lapisan keputusan fuzzy (4 level risiko) di atas Model D; metriknya dihitung dengan "
         "pemetaan {Unstable, Critical} → unstable."
     )
-Reviewing source code architecture and file length

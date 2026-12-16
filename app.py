@@ -18,7 +18,7 @@ st.set_page_config(
     layout="wide",
 )
 
-# Styling SCADA Control Room + pengaturan font metrik agar tidak terpotong di layar proyektor
+# Styling SCADA Control Room + pengaturan font & wrapping agar seluruh teks tidak terpotong
 st.markdown(
     """
     <style>
@@ -27,15 +27,54 @@ st.markdown(
         border: 1px solid #26344F;
         padding: 12px 14px;
         border-radius: 10px;
+        height: 100%;
     }
-    [data-testid="stMetricLabel"] {
+    [data-testid="stMetricLabel"],
+    [data-testid="stMetricLabel"] > div,
+    [data-testid="stMetricLabel"] p {
         font-size: 0.82rem !important;
+        white-space: normal !important;
+        overflow: visible !important;
+        text-overflow: unset !important;
+        overflow-wrap: break-word !important;
+        word-break: break-word !important;
+        line-height: 1.3 !important;
     }
-    [data-testid="stMetricValue"] {
-        font-size: 1.55rem !important;
+    [data-testid="stMetricValue"],
+    [data-testid="stMetricValue"] > div {
+        font-size: 1.35rem !important;
+        white-space: normal !important;
+        overflow: visible !important;
+        text-overflow: unset !important;
+        overflow-wrap: break-word !important;
+        word-break: break-word !important;
+        line-height: 1.25 !important;
     }
-    [data-testid="stMetricDelta"] {
+    [data-testid="stMetricDelta"],
+    [data-testid="stMetricDelta"] > div {
         font-size: 0.75rem !important;
+        white-space: normal !important;
+        overflow: visible !important;
+        text-overflow: unset !important;
+        overflow-wrap: break-word !important;
+        word-break: break-word !important;
+        line-height: 1.3 !important;
+    }
+    [data-testid="stButton"] button,
+    [data-testid="stDownloadButton"] button {
+        height: auto !important;
+        min-height: 2.5rem !important;
+        padding-top: 0.4rem !important;
+        padding-bottom: 0.4rem !important;
+    }
+    [data-testid="stButton"] button p,
+    [data-testid="stDownloadButton"] button p,
+    [data-testid="stTabs"] button p {
+        white-space: normal !important;
+        overflow: visible !important;
+        text-overflow: unset !important;
+        overflow-wrap: break-word !important;
+        line-height: 1.25 !important;
     }
     .status-banner {
         padding: 14px 18px;
@@ -43,6 +82,7 @@ st.markdown(
         font-weight: 600;
         margin: 8px 0 14px 0;
         border-left: 6px solid;
+        overflow-wrap: break-word;
     }
     .finding-box {
         background-color: #151E32;
@@ -51,6 +91,7 @@ st.markdown(
         padding: 14px 18px;
         border-radius: 10px;
         margin: 10px 0 18px 0;
+        overflow-wrap: break-word;
     }
     .repro-badge {
         background-color: #0F172A;
@@ -60,6 +101,7 @@ st.markdown(
         font-size: 12px;
         color: #CBD5E1;
         line-height: 1.6;
+        overflow-wrap: break-word;
     }
     [data-testid="stImage"] img {
         border-radius: 10px;
@@ -333,10 +375,17 @@ def draw_plotly_gauge(score: float, decision: str):
         go.Indicator(
             mode="gauge+number",
             value=score,
-            number={"suffix": " / 100", "font": {"size": 28, "color": "#F1F5F9"}},
+            number={"suffix": " / 100", "valueformat": ".2f", "font": {"size": 26, "color": "#F1F5F9"}},
             title={"text": f"Grid Risk Score ({decision.upper()})", "font": {"size": 15, "color": "#CBD5E1"}},
             gauge={
-                "axis": {"range": [0, 100], "tickwidth": 1, "tickcolor": "#94A3B8"},
+                "axis": {
+                    "range": [0, 100],
+                    "tickvals": [0, 30, 55, 78, 100],
+                    "ticktext": ["0", "30", "55", "78", "100"],
+                    "tickwidth": 1,
+                    "tickcolor": "#94A3B8",
+                    "tickfont": {"size": 11, "color": "#CBD5E1"},
+                },
                 "bar": {"color": STATUS_COLORS.get(decision, "#00D4FF"), "thickness": 0.28},
                 "bgcolor": "#151E32",
                 "borderwidth": 1,
@@ -351,7 +400,7 @@ def draw_plotly_gauge(score: float, decision: str):
             },
         )
     )
-    fig.update_layout(height=310, margin=dict(l=20, r=20, t=50, b=10), paper_bgcolor="rgba(0,0,0,0)", font={"color": "#F1F5F9"})
+    fig.update_layout(height=320, margin=dict(l=35, r=35, t=60, b=25), paper_bgcolor="rgba(0,0,0,0)", font={"color": "#F1F5F9"})
     return fig
 
 
@@ -359,6 +408,7 @@ def draw_star_topology(raw_vals: dict, decision: str):
     coords = {1: (0.0, 0.0), 2: (0.0, 1.0), 3: (-0.87, -0.5), 4: (0.87, -0.5)}
     fig = go.Figure()
 
+    edge_mx, edge_my, edge_txt, edge_pos = [], [], [], []
     for k in (2, 3, 4):
         x0, y0 = coords[1]
         x1, y1 = coords[k]
@@ -375,6 +425,23 @@ def draw_star_topology(raw_vals: dict, decision: str):
                 showlegend=False,
             )
         )
+        edge_mx.append((x0 + x1) * 0.5)
+        edge_my.append((y0 + y1) * 0.5)
+        edge_txt.append(f"{flow:.2f} MW")
+        edge_pos.append("middle right" if k == 2 else ("top left" if k == 3 else "top right"))
+
+    fig.add_trace(
+        go.Scatter(
+            x=edge_mx,
+            y=edge_my,
+            mode="text",
+            text=edge_txt,
+            textposition=edge_pos,
+            textfont=dict(color="#E2E8F0", size=10),
+            hoverinfo="skip",
+            showlegend=False,
+        )
+    )
 
     xs, ys, colors, sizes, labels, hovers = [], [], [], [], [], []
     for k in range(1, 5):
@@ -396,7 +463,7 @@ def draw_star_topology(raw_vals: dict, decision: str):
         xs.append(x)
         ys.append(y)
         colors.append(col)
-        sizes.append(56 if k == 1 else 44)
+        sizes.append(66 if k == 1 else 58)
         labels.append(lbl)
         hovers.append(
             f"<b>{role}</b><br>{daya_lbl}: {raw_vals[f'p{k}']:.2f} MW<br>"
@@ -416,15 +483,16 @@ def draw_star_topology(raw_vals: dict, decision: str):
             hovertext=hovers,
             hoverinfo="text",
             marker=dict(size=sizes, color=colors, line=dict(width=2.5, color="#F8FAFC")),
+            cliponaxis=False,
             showlegend=False,
         )
     )
     fig.update_layout(
         title=dict(text=f"Topologi 4-Node Star Grid — {decision.upper()}", font=dict(size=15, color="#CBD5E1")),
-        xaxis=dict(visible=False, range=[-1.35, 1.35]),
-        yaxis=dict(visible=False, range=[-1.0, 1.4], scaleanchor="x"),
-        height=310,
-        margin=dict(l=10, r=10, t=45, b=10),
+        xaxis=dict(visible=False, range=[-1.48, 1.48]),
+        yaxis=dict(visible=False, range=[-1.15, 1.5], scaleanchor="x"),
+        height=320,
+        margin=dict(l=20, r=20, t=55, b=20),
         paper_bgcolor="rgba(0,0,0,0)",
         plot_bgcolor="rgba(0,0,0,0)",
     )
@@ -446,7 +514,13 @@ def build_fuzzy_surface():
     fig = go.Figure(
         data=[
             go.Surface(
-                x=p_grid, y=s_grid, z=z, colorscale="RdYlGn_r", cmin=0, cmax=100, colorbar=dict(title="Risk")
+                x=p_grid,
+                y=s_grid,
+                z=z,
+                colorscale="RdYlGn_r",
+                cmin=0,
+                cmax=100,
+                colorbar=dict(title="Risk", tickvals=[0, 30, 55, 78, 100]),
             )
         ]
     )
@@ -458,8 +532,8 @@ def build_fuzzy_surface():
             zaxis_title="Risk Score [0-100]",
             bgcolor="#0B1120",
         ),
-        height=520,
-        margin=dict(l=0, r=0, t=45, b=0),
+        height=540,
+        margin=dict(l=25, r=45, t=55, b=25),
         paper_bgcolor="rgba(0,0,0,0)",
         font={"color": "#F1F5F9"},
     )
@@ -473,6 +547,7 @@ def build_fuzzy_mfs_plotly():
     fig = make_subplots(
         rows=1,
         cols=3,
+        horizontal_spacing=0.07,
         subplot_titles=(
             "Input 1: Probabilitas Unstable (NN)",
             "Input 2: Indeks Stres Fisik Jaringan",
@@ -480,19 +555,36 @@ def build_fuzzy_mfs_plotly():
         ),
     )
 
-    for term, col in (("Low", "#2ecc71"), ("Medium", "#f1c40f"), ("High", "#e74c3c")):
+    for term, col, px_pt in (("Low", "#2ecc71", 0.25), ("Medium", "#f1c40f", 0.50), ("High", "#e74c3c", 0.75)):
         fig.add_trace(
             go.Scatter(x=p_x, y=[fz.fuzzify_prob_unstable(v)[term] for v in p_x], name=f"Prob: {term}", line=dict(color=col, width=2.5)),
             row=1, col=1,
         )
+        fig.add_trace(
+            go.Scatter(
+                x=[px_pt], y=[1.0], mode="markers+text", text=[f"{px_pt:.2f}"],
+                textposition="top center", textfont=dict(size=10, color=col),
+                marker=dict(size=6, color=col), cliponaxis=False, showlegend=False, hoverinfo="skip",
+            ),
+            row=1, col=1,
+        )
 
-    for term, col in (("Low", "#2ecc71"), ("Moderate", "#f1c40f"), ("High", "#e74c3c")):
+    for term, col, sx_pt in (("Low", "#2ecc71", 0.25), ("Moderate", "#f1c40f", 0.50), ("High", "#e74c3c", 0.80)):
         fig.add_trace(
             go.Scatter(x=p_x, y=[fz.fuzzify_grid_stress(v)[term] for v in p_x], name=f"Stress: {term}", line=dict(color=col, width=2.5, dash="dot")),
             row=1, col=2,
         )
+        fig.add_trace(
+            go.Scatter(
+                x=[sx_pt], y=[1.0], mode="markers+text", text=[f"{sx_pt:.2f}"],
+                textposition="top center", textfont=dict(size=10, color=col),
+                marker=dict(size=6, color=col), cliponaxis=False, showlegend=False, hoverinfo="skip",
+            ),
+            row=1, col=2,
+        )
 
     out_mfs = fz.output_mfs()
+    out_peaks = {"Secure": 20.0, "Alert": 42.5, "Unstable": 67.5, "Critical": 88.0}
     for term in ("Secure", "Alert", "Unstable", "Critical"):
         fig.add_trace(
             go.Scatter(
@@ -505,25 +597,40 @@ def build_fuzzy_mfs_plotly():
             ),
             row=1, col=3,
         )
+        pk = out_peaks[term]
+        fig.add_trace(
+            go.Scatter(
+                x=[pk], y=[1.0], mode="markers+text", text=[f"{pk:g}"],
+                textposition="top center", textfont=dict(size=10, color=STATUS_COLORS[term]),
+                marker=dict(size=6, color=STATUS_COLORS[term]), cliponaxis=False, showlegend=False, hoverinfo="skip",
+            ),
+            row=1, col=3,
+        )
 
+    fig.update_annotations(font_size=13)
     fig.update_layout(
-        height=350,
+        height=390,
         template="plotly_dark",
         paper_bgcolor="rgba(0,0,0,0)",
         plot_bgcolor="#151E32",
-        legend=dict(orientation="h", y=-0.22),
-        margin=dict(l=20, r=20, t=45, b=65),
+        legend=dict(orientation="h", y=-0.24, x=0.5, xanchor="center"),
+        margin=dict(l=60, r=30, t=55, b=95),
     )
-    fig.update_yaxes(title_text="μ (Keanggotaan)", range=[-0.05, 1.08], row=1, col=1)
-    fig.update_yaxes(range=[-0.05, 1.08], row=1, col=2)
-    fig.update_yaxes(range=[-0.05, 1.08], row=1, col=3)
+    fig.update_xaxes(dtick=0.2, automargin=True, row=1, col=1)
+    fig.update_xaxes(dtick=0.2, automargin=True, row=1, col=2)
+    fig.update_xaxes(tickvals=[0, 20, 30, 42.5, 55, 67.5, 78, 88, 100], automargin=True, row=1, col=3)
+    fig.update_yaxes(title_text="μ (Keanggotaan)", range=[-0.05, 1.18], automargin=True, row=1, col=1)
+    fig.update_yaxes(range=[-0.05, 1.18], automargin=True, row=1, col=2)
+    fig.update_yaxes(range=[-0.05, 1.18], automargin=True, row=1, col=3)
     return fig
 
 
 def plot_convergence_plotly(runs: list, key_best: str, title: str, xlabel: str, ylabel: str):
     fig = go.Figure()
+    all_vals = []
     for r in runs:
         x_vals = list(range(1, len(r["history"]) + 1))
+        all_vals.extend(r["history"])
         fig.add_trace(
             go.Scatter(x=x_vals, y=r["history"], mode="lines+markers", name=f"Run {r['run']} ({r[key_best]:.4f})", opacity=0.65)
         )
@@ -532,16 +639,24 @@ def plot_convergence_plotly(runs: list, key_best: str, title: str, xlabel: str, 
         go.Scatter(
             x=list(range(1, len(mean_curve) + 1)),
             y=mean_curve,
-            mode="lines",
+            mode="lines+markers+text",
+            text=[f"{v:.4f}" for v in mean_curve],
+            textposition="top center",
+            textfont=dict(size=10, color="#00D4FF"),
+            cliponaxis=False,
             name="Rata-rata Semua Run",
             line=dict(color="#00D4FF", width=3, dash="dash"),
+            marker=dict(size=7, color="#00D4FF"),
         )
     )
+    v_min, v_max = float(min(all_vals)), float(max(all_vals))
+    v_span = max(1e-4, v_max - v_min)
     fig.update_layout(
         title=title,
-        xaxis_title=xlabel,
-        yaxis_title=ylabel,
-        height=390,
+        xaxis=dict(title=xlabel, dtick=1, automargin=True),
+        yaxis=dict(title=ylabel, range=[v_min - v_span * 0.12, v_max + v_span * 0.22], automargin=True),
+        height=420,
+        margin=dict(l=65, r=30, t=60, b=55),
         template="plotly_dark",
         paper_bgcolor="rgba(0,0,0,0)",
         plot_bgcolor="#151E32",
@@ -644,6 +759,11 @@ def build_contour_map(raw_vals: dict, x_param: str, y_param: str, all_feats: lis
 
     x_short = SHORT_LABELS.get(x_param, x_param)
     y_short = SHORT_LABELS.get(y_param, y_param)
+    cur_df = pd.DataFrame([raw_vals])[all_feats]
+    cur_sc = pd.DataFrame(scaler.transform(cur_df), columns=all_feats)
+    cur_risk = fuzzy_engine.evaluate(predict_prob_unstable(model_D, cur_sc), raw_vals)["risk_score"]
+    vx = "bottom" if raw_vals[y_param] > (y_lo + 0.78 * (y_hi - y_lo)) else "top"
+    hx = "left" if raw_vals[x_param] > (x_lo + 0.72 * (x_hi - x_lo)) else ("right" if raw_vals[x_param] < (x_lo + 0.28 * (x_hi - x_lo)) else "center")
 
     fig = go.Figure()
     fig.add_trace(
@@ -663,18 +783,20 @@ def build_contour_map(raw_vals: dict, x_param: str, y_param: str, all_feats: lis
             x=[raw_vals[x_param]],
             y=[raw_vals[y_param]],
             mode="markers+text",
-            text=["Posisi Saat Ini"],
-            textposition="top center",
+            text=[f"Posisi Saat Ini ({raw_vals[x_param]:.2f}, {raw_vals[y_param]:.2f} | Risk={cur_risk:.1f})"],
+            textposition=f"{vx} {hx}",
             textfont=dict(color="white", size=11),
+            cliponaxis=False,
             marker=dict(symbol="star", size=17, color="#00D4FF", line=dict(color="black", width=1.5)),
             name="Titik Operasi",
         )
     )
     fig.update_layout(
         title=f"Peta Kontur Batas Stabilitas 2D ({x_short} vs {y_short})",
-        xaxis_title=FEATURE_LABELS.get(x_param, x_short),
-        yaxis_title=FEATURE_LABELS.get(y_param, y_short),
-        height=400,
+        xaxis=dict(title=FEATURE_LABELS.get(x_param, x_short), automargin=True),
+        yaxis=dict(title=FEATURE_LABELS.get(y_param, y_short), automargin=True),
+        height=420,
+        margin=dict(l=65, r=35, t=60, b=55),
         template="plotly_dark",
         paper_bgcolor="rgba(0,0,0,0)",
         plot_bgcolor="#151E32",
@@ -919,7 +1041,8 @@ if menu == "1. Project Overview":
             UI [label="7. SCADA Decision Dashboard\n(Topologi, Peta Kontur 2D, 3D Surface & Auto-Stabilizer)", fillcolor="#1E293B", color="#94A3B8", fontcolor="white"];
             D -> P -> GA -> PSO -> NN -> FZ -> UI;
         }
-        """
+        """,
+            use_container_width=True,
         )
 
 # ===========================================================================
@@ -950,13 +1073,18 @@ elif menu == "2. Dataset Explorer":
             st.subheader("Distribusi Kondisi Stabilitas")
             counts = df_raw["stabf"].value_counts().reset_index()
             counts.columns = ["Status", "Jumlah"]
+            total_n = int(counts["Jumlah"].sum())
+            counts["Label"] = [f"{int(j):,} ({j / total_n * 100:.1f}%)" for j in counts["Jumlah"]]
             fig_cnt = px.bar(
-                counts, x="Status", y="Jumlah", color="Status", text="Jumlah",
+                counts, x="Status", y="Jumlah", color="Status", text="Label",
                 color_discrete_map={"unstable": "#e74c3c", "stable": "#2ecc71"}, template="plotly_dark",
             )
             fig_cnt.update_traces(textposition="outside", cliponaxis=False)
             fig_cnt.update_layout(
-                yaxis_range=[0, int(counts["Jumlah"].max()) * 1.15],
+                yaxis=dict(range=[0, int(counts["Jumlah"].max()) * 1.22], automargin=True),
+                xaxis=dict(automargin=True),
+                height=450,
+                margin=dict(l=60, r=25, t=35, b=55),
                 paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="#151E32", showlegend=False,
             )
             st.plotly_chart(fig_cnt, use_container_width=True)
@@ -965,8 +1093,17 @@ elif menu == "2. Dataset Explorer":
             st.subheader("Korelasi Antar Parameter")
             corr = df_raw.drop(columns=["stab", "stabf"]).corr()
             corr_named = corr.rename(index=COMPACT_LABELS, columns=COMPACT_LABELS)
-            fig_corr = px.imshow(corr_named, color_continuous_scale="RdBu_r", zmin=-1, zmax=1, aspect="auto", template="plotly_dark")
-            fig_corr.update_layout(paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="#151E32")
+            fig_corr = px.imshow(
+                corr_named, text_auto=".2f", color_continuous_scale="RdBu_r", zmin=-1, zmax=1, aspect="auto", template="plotly_dark"
+            )
+            fig_corr.update_traces(textfont_size=10)
+            fig_corr.update_layout(
+                height=450,
+                xaxis=dict(tickangle=-35, automargin=True),
+                yaxis=dict(automargin=True),
+                margin=dict(l=70, r=30, t=35, b=75),
+                paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="#151E32",
+            )
             st.plotly_chart(fig_corr, use_container_width=True)
 
         st.subheader("Distribusi Interaktif Parameter Berdasarkan Status Stabilitas")
@@ -978,7 +1115,30 @@ elif menu == "2. Dataset Explorer":
             labels={feat_pick: FEATURE_LABELS.get(feat_pick, feat_pick), "stabf": "Status Stabilitas"},
             template="plotly_dark", title=f"Distribusi {FEATURE_LABELS.get(feat_pick, feat_pick)}",
         )
-        fig_box.update_layout(paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="#151E32", showlegend=False)
+        for cls_name in ("unstable", "stable"):
+            sub_s = df_raw.loc[df_raw["stabf"] == cls_name, feat_pick].dropna()
+            if not sub_s.empty:
+                q1_v, med_v, q3_v = float(sub_s.quantile(0.25)), float(sub_s.median()), float(sub_s.quantile(0.75))
+                fig_box.add_trace(
+                    go.Scatter(
+                        x=[cls_name, cls_name, cls_name],
+                        y=[q1_v, med_v, q3_v],
+                        mode="markers+text",
+                        text=[f"Q1: {q1_v:.2f}", f"Median: {med_v:.2f}", f"Q3: {q3_v:.2f}"],
+                        textposition="middle right",
+                        textfont=dict(size=11, color="#F8FAFC"),
+                        marker=dict(size=6, color="#F8FAFC"),
+                        cliponaxis=False,
+                        showlegend=False,
+                        hoverinfo="skip",
+                    )
+                )
+        fig_box.update_layout(
+            xaxis=dict(automargin=True),
+            yaxis=dict(automargin=True),
+            margin=dict(l=65, r=40, t=60, b=55),
+            paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="#151E32", showlegend=False,
+        )
         st.plotly_chart(fig_box, use_container_width=True)
     else:
         st.warning("File Data_for_UCI_named.csv tidak ditemukan di direktori aplikasi.")
@@ -1034,7 +1194,7 @@ elif menu == "3. GA Optimization":
             {
                 "Parameter": [SHORT_LABELS.get(k, k) for k, _ in freq_items],
                 "Proporsi Terpilih": [v for _, v in freq_items],
-                "Label": [f"{int(round(v * n_ga_runs))}/{n_ga_runs}" for _, v in freq_items],
+                "Label": [f"{int(round(v * n_ga_runs))}/{n_ga_runs} ({v*100:.0f}%)" for _, v in freq_items],
                 "Status Run Terbaik": ["Terpilih (Run Terbaik)" if k in ga_stats["selected_features"] else "Tidak Terpilih" for k, _ in freq_items],
             }
         )
@@ -1043,7 +1203,14 @@ elif menu == "3. GA Optimization":
             color_discrete_map={"Terpilih (Run Terbaik)": "#00D4FF", "Tidak Terpilih": "#475569"}, template="plotly_dark",
         )
         fig_fr.update_traces(textposition="outside", cliponaxis=False)
-        fig_fr.update_layout(yaxis_range=[0, 1.15], paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="#151E32")
+        fig_fr.update_layout(
+            xaxis=dict(tickangle=-30, automargin=True),
+            yaxis=dict(range=[0, 1.22], automargin=True),
+            legend=dict(orientation="h", y=1.12, x=0.5, xanchor="center"),
+            height=430,
+            margin=dict(l=60, r=30, t=65, b=110),
+            paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="#151E32",
+        )
         st.plotly_chart(fig_fr, use_container_width=True)
         st.caption(
             f"Cara membaca: Parameter dengan batang {n_ga_runs}/{n_ga_runs} selalu dibutuhkan di setiap run; parameter dengan proporsi rendah "
@@ -1135,34 +1302,89 @@ elif menu == "5. Neural Network (MLP)":
     with col1:
         st.subheader("Training Loss & Validation Curve (Model D)")
         fig = go.Figure()
-        epochs = list(range(1, len(m_d["loss_curve"]) + 1))
-        fig.add_trace(go.Scatter(x=epochs, y=m_d["loss_curve"], name="Training Loss", line=dict(color="#f59e0b", width=2.5)))
-        if m_d.get("val_scores"):
+        loss_vals = m_d["loss_curve"]
+        epochs = list(range(1, len(loss_vals) + 1))
+        fig.add_trace(go.Scatter(x=epochs, y=loss_vals, name="Training Loss", line=dict(color="#f59e0b", width=2.5)))
+        if loss_vals:
+            l_idx = sorted({0, len(loss_vals) // 2, int(np.argmin(loss_vals)), len(loss_vals) - 1})
             fig.add_trace(
                 go.Scatter(
-                    x=list(range(1, len(m_d["val_scores"]) + 1)),
-                    y=m_d["val_scores"],
+                    x=[epochs[i] for i in l_idx],
+                    y=[loss_vals[i] for i in l_idx],
+                    mode="markers+text",
+                    text=[f"{loss_vals[i]:.4f}" for i in l_idx],
+                    textposition="top center",
+                    textfont=dict(size=10, color="#f59e0b"),
+                    marker=dict(size=6, color="#f59e0b"),
+                    cliponaxis=False,
+                    showlegend=False,
+                    hoverinfo="skip",
+                )
+            )
+        if m_d.get("val_scores"):
+            val_s = m_d["val_scores"]
+            v_epochs = list(range(1, len(val_s) + 1))
+            fig.add_trace(
+                go.Scatter(
+                    x=v_epochs,
+                    y=val_s,
                     name="Validation Accuracy",
                     yaxis="y2",
                     line=dict(color="#2ecc71", width=2.5, dash="dash"),
                 )
             )
+            v_idx = sorted({0, len(val_s) // 2, int(np.argmax(val_s)), len(val_s) - 1})
+            fig.add_trace(
+                go.Scatter(
+                    x=[v_epochs[i] for i in v_idx],
+                    y=[val_s[i] for i in v_idx],
+                    yaxis="y2",
+                    mode="markers+text",
+                    text=[f"{val_s[i]*100:.2f}%" for i in v_idx],
+                    textposition="bottom center",
+                    textfont=dict(size=10, color="#2ecc71"),
+                    marker=dict(size=6, color="#2ecc71"),
+                    cliponaxis=False,
+                    showlegend=False,
+                    hoverinfo="skip",
+                )
+            )
+        l_min, l_max = (float(min(loss_vals)), float(max(loss_vals))) if loss_vals else (0.0, 1.0)
+        l_pad = max(0.02, (l_max - l_min) * 0.18)
+        y2_cfg = dict(title="Validation Accuracy", overlaying="y", side="right", automargin=True)
+        if m_d.get("val_scores"):
+            vs_min, vs_max = float(min(m_d["val_scores"])), float(max(m_d["val_scores"]))
+            vs_pad = max(0.005, (vs_max - vs_min) * 0.22)
+            y2_cfg["range"] = [vs_min - vs_pad, vs_max + vs_pad]
         fig.update_layout(
             template="plotly_dark", paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="#151E32",
-            xaxis_title="Epoch", yaxis=dict(title="Training Loss"),
-            yaxis2=dict(title="Validation Accuracy", overlaying="y", side="right"),
-            legend=dict(orientation="h", y=1.12), height=380,
+            xaxis=dict(title="Epoch", automargin=True),
+            yaxis=dict(title="Training Loss", range=[max(0.0, l_min - l_pad), l_max + l_pad], automargin=True),
+            yaxis2=y2_cfg,
+            legend=dict(orientation="h", y=1.14, x=0.5, xanchor="center"),
+            margin=dict(l=65, r=70, t=60, b=55), height=400,
         )
         st.plotly_chart(fig, use_container_width=True)
 
     with col2:
         st.subheader("Confusion Matrix (Model D Terdeploy)")
         cm = np.array(m_d["confusion_matrix"])
-        fig_cm = px.imshow(
-            cm, text_auto=True, x=["Unstable", "Stable"], y=["Unstable", "Stable"],
-            color_continuous_scale="Blues", labels=dict(x="Prediksi", y="Aktual", color="Jumlah"), template="plotly_dark",
+        cm_pct = cm / np.maximum(cm.sum(axis=1, keepdims=True), 1) * 100.0
+        cm_txt = np.array([[f"{int(c)}<br>({p:.1f}%)" for c, p in zip(rc, rp)] for rc, rp in zip(cm, cm_pct)])
+        fig_cm = go.Figure(
+            go.Heatmap(
+                z=cm, x=["Unstable", "Stable"], y=["Unstable", "Stable"],
+                colorscale="Blues", text=cm_txt, texttemplate="%{text}", textfont={"size": 13},
+                colorbar=dict(title="Jumlah"),
+                hovertemplate="Aktual: %{y}<br>Prediksi: %{x}<br>Jumlah: %{z}<extra></extra>",
+            )
         )
-        fig_cm.update_layout(paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="#151E32", height=380)
+        fig_cm.update_yaxes(autorange="reversed", title_text="Aktual", automargin=True)
+        fig_cm.update_xaxes(title_text="Prediksi", automargin=True)
+        fig_cm.update_layout(
+            template="plotly_dark", paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="#151E32",
+            margin=dict(l=70, r=40, t=45, b=60), height=400,
+        )
         st.plotly_chart(fig_cm, use_container_width=True)
 
 # ===========================================================================
@@ -1228,10 +1450,13 @@ elif menu == "6. Fuzzy Inference System":
                 go.Bar(name="Label asli: stable", x=levels, y=y_s, marker_color="#2ecc71", text=y_s, textposition="outside", cliponaxis=False)
             )
             fig_fd.update_layout(
-                barmode="group", title="Keputusan Fuzzy (Model E) vs Label Asli — Data Uji",
-                yaxis_title="Jumlah Sampel Uji", yaxis_range=[0, max(y_u + y_s) * 1.15],
-                height=360, template="plotly_dark", paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="#151E32",
-                legend=dict(orientation="h", y=1.12),
+                barmode="group",
+                title=dict(text="Keputusan Fuzzy (Model E) vs Label Asli — Data Uji", y=0.96),
+                xaxis=dict(automargin=True),
+                yaxis=dict(title="Jumlah Sampel Uji", range=[0, max(y_u + y_s) * 1.22], automargin=True),
+                height=390, template="plotly_dark", paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="#151E32",
+                legend=dict(orientation="h", y=1.13, x=0.5, xanchor="center"),
+                margin=dict(l=60, r=30, t=85, b=50),
             )
             st.plotly_chart(fig_fd, use_container_width=True)
 
@@ -1446,16 +1671,54 @@ elif menu == "7. Prediction & Simulation":
                 sweep_param = st.selectbox("Pilih parameter untuk uji sensitivitas 1D:", phys_params, format_func=lambda f: FEATURE_LABELS.get(f, f))
                 sweep_short = SHORT_LABELS.get(sweep_param, sweep_param)
                 grid_x, sweep_p, sweep_r = build_sensitivity_sweep(raw_vals, sweep_param, all_feats)
+                cur_x = raw_vals[sweep_param]
+                cur_r = float(fuzzy_out["risk_score"])
+                cur_p = float(prob_unstable * 100.0)
+                vline_pos = "top left" if cur_x > (0.5 * (float(grid_x[0]) + float(grid_x[-1]))) else "top right"
                 fig_sw = go.Figure()
                 fig_sw.add_hrect(y0=55, y1=100, fillcolor="rgba(231, 76, 60, 0.14)", line_width=0, annotation_text="Zona Unstable/Critical")
                 fig_sw.add_trace(go.Scatter(x=grid_x, y=sweep_r, name="Fuzzy Risk Score", line=dict(color="#00D4FF", width=3)))
                 fig_sw.add_trace(go.Scatter(x=grid_x, y=sweep_p, name="P(Unstable) %", line=dict(color="#f59e0b", width=2, dash="dot")))
-                fig_sw.add_vline(x=raw_vals[sweep_param], line_dash="dash", line_color="#FFFFFF", annotation_text="Posisi Saat Ini")
+                fig_sw.add_trace(
+                    go.Scatter(
+                        x=[float(grid_x[0]), cur_x, float(grid_x[-1])],
+                        y=[float(sweep_r[0]), cur_r, float(sweep_r[-1])],
+                        mode="markers+text",
+                        text=[f"{sweep_r[0]:.1f}", f"{cur_r:.1f}", f"{sweep_r[-1]:.1f}"],
+                        textposition=["top right", "top center" if cur_r >= cur_p else "bottom center", "top left"],
+                        textfont=dict(size=10, color="#00D4FF"),
+                        marker=dict(size=7, color="#00D4FF"),
+                        cliponaxis=False,
+                        showlegend=False,
+                        hoverinfo="skip",
+                    )
+                )
+                fig_sw.add_trace(
+                    go.Scatter(
+                        x=[cur_x],
+                        y=[cur_p],
+                        mode="markers+text",
+                        text=[f"{cur_p:.1f}%"],
+                        textposition="bottom center" if cur_r >= cur_p else "top center",
+                        textfont=dict(size=10, color="#f59e0b"),
+                        marker=dict(size=7, color="#f59e0b"),
+                        cliponaxis=False,
+                        showlegend=False,
+                        hoverinfo="skip",
+                    )
+                )
+                fig_sw.add_vline(
+                    x=cur_x, line_dash="dash", line_color="#FFFFFF",
+                    annotation_text=f"Saat Ini ({cur_x:.2f})", annotation_position=vline_pos,
+                )
                 fig_sw.update_layout(
-                    title=f"Sensitivitas Risiko terhadap {sweep_short}",
-                    xaxis_title=FEATURE_LABELS.get(sweep_param, sweep_short),
-                    yaxis_title="Skor / Probabilitas (0–100)", yaxis_range=[0, 105], height=350,
-                    template="plotly_dark", paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="#151E32", legend=dict(orientation="h", y=1.12),
+                    title=dict(text=f"Sensitivitas Risiko terhadap {sweep_short}", y=0.96),
+                    xaxis=dict(title=FEATURE_LABELS.get(sweep_param, sweep_short), automargin=True),
+                    yaxis=dict(title="Skor / Probabilitas (0–100)", range=[-4, 112], automargin=True),
+                    height=390,
+                    margin=dict(l=60, r=30, t=85, b=55),
+                    template="plotly_dark", paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="#151E32",
+                    legend=dict(orientation="h", y=1.13, x=0.5, xanchor="center"),
                 )
                 st.plotly_chart(fig_sw, use_container_width=True)
 
@@ -1463,7 +1726,7 @@ elif menu == "7. Prediction & Simulation":
                 st.markdown("<div style='height: 36px;'></div>", unsafe_allow_html=True)
                 imp_df = compute_local_sensitivity(scaled_df, sel_feats, prob_unstable)
                 vals_imp = imp_df["Dampak ke P(Unstable) (pp)"].values
-                max_abs = max(10.0, float(np.max(np.abs(vals_imp))) * 1.28)
+                max_abs = max(12.0, float(np.max(np.abs(vals_imp))) * 1.42)
                 bar_colors = ["#e74c3c" if v > 0 else "#2ecc71" for v in vals_imp]
                 fig_imp = go.Figure(
                     go.Bar(
@@ -1474,8 +1737,11 @@ elif menu == "7. Prediction & Simulation":
                 fig_imp.add_vline(x=0, line_color="#94A3B8")
                 fig_imp.update_layout(
                     title="Kontribusi Parameter Terpilih GA pada Input Ini",
-                    xaxis=dict(title="Pergeseran P(Unstable) vs Rata-rata Latih (pp)", range=[-max_abs, max_abs]),
-                    height=350, template="plotly_dark", paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="#151E32",
+                    xaxis=dict(title="Pergeseran P(Unstable) vs Rata-rata Latih (pp)", range=[-max_abs, max_abs], automargin=True),
+                    yaxis=dict(automargin=True),
+                    height=390,
+                    margin=dict(l=10, r=35, t=60, b=55),
+                    template="plotly_dark", paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="#151E32",
                 )
                 st.plotly_chart(fig_imp, use_container_width=True)
             st.caption("Cara membaca Kontribusi Lokal: Batang merah (+) mendorong prediksi ke arah Unstable; batang hijau (−) menstabilkan grid dibandingkan nilai rata-rata data latih.")
@@ -1501,12 +1767,17 @@ elif menu == "7. Prediction & Simulation":
                     fig_fs = go.Figure(
                         go.Bar(
                             x=fs["Firing Strength"], y=[short_rule(r) for r in fs["Rule"]],
-                            orientation="h", marker_color="#00D4FF", text=fs["Firing Strength"], textposition="outside", cliponaxis=False,
+                            orientation="h", marker_color="#00D4FF",
+                            text=[f"{float(v):.3f}" for v in fs["Firing Strength"]],
+                            textposition="outside", cliponaxis=False,
                         )
                     )
                     fig_fs.update_layout(
-                        xaxis=dict(range=[0, 1.18], title="Firing Strength"), yaxis=dict(autorange="reversed"),
-                        height=300, template="plotly_dark", paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="#151E32",
+                        xaxis=dict(range=[0, 1.26], title="Firing Strength", automargin=True),
+                        yaxis=dict(autorange="reversed", automargin=True),
+                        height=330,
+                        margin=dict(l=10, r=35, t=30, b=50),
+                        template="plotly_dark", paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="#151E32",
                     )
                     st.plotly_chart(fig_fs, use_container_width=True)
                 else:
@@ -1515,16 +1786,40 @@ elif menu == "7. Prediction & Simulation":
             with col_r2:
                 st.subheader("Area Agregasi & Defuzzifikasi Centroid")
                 fig_c = go.Figure()
+                agg_mf = np.asarray(fuzzy_out["aggregated_mf"])
                 fig_c.add_trace(
                     go.Scatter(
-                        x=fuzzy_engine.risk_universe, y=fuzzy_out["aggregated_mf"],
+                        x=fuzzy_engine.risk_universe, y=agg_mf,
                         fill="tozeroy", fillcolor="rgba(0, 212, 255, 0.35)", line=dict(color="#00D4FF", width=2),
                     )
                 )
-                fig_c.add_vline(x=fuzzy_out["risk_score"], line_color="#e74c3c", line_width=3, line_dash="dash", annotation_text=f"Centroid = {fuzzy_out['risk_score']}")
+                if agg_mf.size > 0 and float(np.max(agg_mf)) > 0:
+                    pk_idx = int(np.argmax(agg_mf))
+                    fig_c.add_trace(
+                        go.Scatter(
+                            x=[float(fuzzy_engine.risk_universe[pk_idx])],
+                            y=[float(agg_mf[pk_idx])],
+                            mode="markers+text",
+                            text=[f"μ_max = {agg_mf[pk_idx]:.3f}"],
+                            textposition="top center",
+                            textfont=dict(size=10, color="#00D4FF"),
+                            marker=dict(size=6, color="#00D4FF"),
+                            cliponaxis=False,
+                            showlegend=False,
+                            hoverinfo="skip",
+                        )
+                    )
+                c_pos = "top left" if fuzzy_out["risk_score"] > 62 else "top right"
+                fig_c.add_vline(
+                    x=fuzzy_out["risk_score"], line_color="#e74c3c", line_width=3, line_dash="dash",
+                    annotation_text=f"Centroid = {fuzzy_out['risk_score']}", annotation_position=c_pos,
+                )
                 fig_c.update_layout(
-                    xaxis=dict(range=[0, 100], title="Grid Risk Score [0 - 100]"), yaxis=dict(range=[0, 1.12], title="μ (Keanggotaan)"),
-                    height=300, template="plotly_dark", paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="#151E32", showlegend=False,
+                    xaxis=dict(range=[0, 100], title="Grid Risk Score [0 - 100]", automargin=True),
+                    yaxis=dict(range=[0, 1.2], title="μ (Keanggotaan)", automargin=True),
+                    height=330,
+                    margin=dict(l=55, r=30, t=35, b=50),
+                    template="plotly_dark", paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="#151E32", showlegend=False,
                 )
                 st.plotly_chart(fig_c, use_container_width=True)
 
@@ -1566,10 +1861,28 @@ elif menu == "7. Prediction & Simulation":
                 st.dataframe(log_df, use_container_width=True)
                 if len(log_df) >= 2:
                     fig_lg = go.Figure()
-                    fig_lg.add_trace(go.Bar(name="Risk Score", x=log_df["Skenario"], y=log_df["Risk Score"], marker_color="#00D4FF", text=log_df["Risk Score"], textposition="outside", cliponaxis=False))
-                    fig_lg.add_trace(go.Bar(name="P(Unstable) %", x=log_df["Skenario"], y=log_df["P(Unstable) %"], marker_color="#f59e0b", text=log_df["P(Unstable) %"], textposition="outside", cliponaxis=False))
+                    fig_lg.add_trace(
+                        go.Bar(
+                            name="Risk Score", x=log_df["Skenario"], y=log_df["Risk Score"],
+                            marker_color="#00D4FF", text=[f"{v:.2f}" for v in log_df["Risk Score"]],
+                            textposition="outside", cliponaxis=False,
+                        )
+                    )
+                    fig_lg.add_trace(
+                        go.Bar(
+                            name="P(Unstable) %", x=log_df["Skenario"], y=log_df["P(Unstable) %"],
+                            marker_color="#f59e0b", text=[f"{v:.2f}%" for v in log_df["P(Unstable) %"]],
+                            textposition="outside", cliponaxis=False,
+                        )
+                    )
                     fig_lg.update_layout(
-                        barmode="group", title="Perbandingan Skenario Tersimpan", yaxis_range=[0, 114], height=320,
+                        barmode="group",
+                        title=dict(text="Perbandingan Skenario Tersimpan", y=0.96),
+                        xaxis=dict(automargin=True),
+                        yaxis=dict(range=[0, 120], automargin=True),
+                        legend=dict(orientation="h", y=1.13, x=0.5, xanchor="center"),
+                        height=360,
+                        margin=dict(l=55, r=30, t=85, b=60),
                         template="plotly_dark", paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="#151E32",
                     )
                     st.plotly_chart(fig_lg, use_container_width=True)
@@ -1646,7 +1959,8 @@ elif menu == "7. Prediction & Simulation":
                 dist_df, names="Level Risiko", values="Jumlah", hole=0.52, color="Level Risiko",
                 color_discrete_map=STATUS_COLORS, template="plotly_dark", title="Distribusi Level Risiko Grid (Batch CSV)",
             )
-            fig_pie.update_layout(height=340, paper_bgcolor="rgba(0,0,0,0)")
+            fig_pie.update_traces(textinfo="label+value+percent", textposition="outside", cliponaxis=False)
+            fig_pie.update_layout(height=380, margin=dict(l=40, r=40, t=65, b=40), paper_bgcolor="rgba(0,0,0,0)")
             st.plotly_chart(fig_pie, use_container_width=True)
 
             only_danger = st.checkbox("Tampilkan hanya kasus Unstable & Critical")
@@ -1688,7 +2002,11 @@ elif menu == "7. Prediction & Simulation":
         fig_tl.add_hrect(y0=78, y1=100, fillcolor="rgba(231,76,60,0.14)", line_width=0)
         fig_tl.add_trace(
             go.Scatter(
-                x=tl_df["Waktu (t)"], y=tl_df["Risk Tanpa Proteksi"], mode="lines+markers",
+                x=tl_df["Waktu (t)"], y=tl_df["Risk Tanpa Proteksi"], mode="lines+markers+text",
+                text=[f"{v:.1f}" for v in tl_df["Risk Tanpa Proteksi"]],
+                textposition="top center",
+                textfont=dict(size=9, color="#FCA5A5"),
+                cliponaxis=False,
                 name="Tanpa Proteksi", line=dict(color="#e74c3c", width=2.5, dash="dash" if auto_protect else "solid"),
                 marker=dict(size=7, color=[STATUS_COLORS[s] for s in tl_df["Status Tanpa Proteksi"]]),
             )
@@ -1696,16 +2014,23 @@ elif menu == "7. Prediction & Simulation":
         if auto_protect:
             fig_tl.add_trace(
                 go.Scatter(
-                    x=tl_df["Waktu (t)"], y=tl_df["Risk Dengan Proteksi"], mode="lines+markers",
+                    x=tl_df["Waktu (t)"], y=tl_df["Risk Dengan Proteksi"], mode="lines+markers+text",
+                    text=[f"{v:.1f}" for v in tl_df["Risk Dengan Proteksi"]],
+                    textposition="bottom center",
+                    textfont=dict(size=9, color="#7DD3FC"),
+                    cliponaxis=False,
                     name="Dengan Proteksi Otomatis (Auto-Droop)", line=dict(color="#00D4FF", width=3),
                     marker=dict(size=8, color=[STATUS_COLORS[s] for s in tl_df["Status Dengan Proteksi"]]),
                 )
             )
         fig_tl.update_layout(
-            title=f"Simulasi Gangguan: {fault_type}", xaxis_title="Langkah Waktu (t)",
-            yaxis_title="Fuzzy Risk Score (0–100)", yaxis_range=[0, 105], height=420,
+            title=dict(text=f"Simulasi Gangguan: {fault_type}", y=0.96),
+            xaxis=dict(title="Langkah Waktu (t)", dtick=1, automargin=True),
+            yaxis=dict(title="Fuzzy Risk Score (0–100)", range=[-6, 112], automargin=True),
+            height=450,
+            margin=dict(l=60, r=30, t=85, b=55),
             template="plotly_dark", paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="#151E32",
-            hovermode="x unified", legend=dict(orientation="h", y=1.12),
+            hovermode="x unified", legend=dict(orientation="h", y=1.13, x=0.5, xanchor="center"),
         )
         st.plotly_chart(fig_tl, use_container_width=True)
         st.caption(
@@ -1744,15 +2069,17 @@ elif menu == "8. Model Comparison (A-E)":
         m_col = metric_map[chosen_lbl]
 
         fig_cmp = go.Figure()
+        label_tops = []
         for mid in "ABCDE":
             vals = runs_df.loc[runs_df["Model"] == mid, m_col].values * 100
             mean_v = float(np.mean(vals))
             std_v = float(np.std(vals, ddof=1)) if len(vals) > 1 else 0.0
+            top_v = max(mean_v + std_v, float(np.max(vals)))
+            label_tops.append((MODEL_FULL_NAMES[mid], top_v, f"{mean_v:.2f}±{std_v:.2f}%"))
             fig_cmp.add_trace(
                 go.Bar(
                     x=[MODEL_FULL_NAMES[mid]], y=[mean_v], error_y=dict(type="data", array=[std_v], visible=True, color="#F8FAFC"),
-                    marker_color=MODEL_COLORS[mid], name=mid, text=[f"{mean_v:.2f}±{std_v:.2f}%"],
-                    textposition="outside", cliponaxis=False, showlegend=False,
+                    marker_color=MODEL_COLORS[mid], name=mid, showlegend=False,
                 )
             )
             fig_cmp.add_trace(
@@ -1763,10 +2090,29 @@ elif menu == "8. Model Comparison (A-E)":
                 )
             )
         y_lo = max(0.0, float(np.floor(runs_df[m_col].min() * 100 - 2.0))) if m_col != "fnr" else 0.0
-        y_hi = min(104.0, float(np.ceil(runs_df[m_col].max() * 100 + 3.0)))
+        max_top = max(t[1] for t in label_tops)
+        y_span = max(1.5, max_top - y_lo)
+        lbl_offset = y_span * 0.05
+        y_hi = max_top + y_span * 0.22
+        fig_cmp.add_trace(
+            go.Scatter(
+                x=[t[0] for t in label_tops],
+                y=[t[1] + lbl_offset for t in label_tops],
+                mode="text",
+                text=[f"<b>{t[2]}</b>" for t in label_tops],
+                textposition="top center",
+                textfont=dict(size=11, color="#F8FAFC"),
+                cliponaxis=False,
+                showlegend=False,
+                hoverinfo="skip",
+            )
+        )
         fig_cmp.update_layout(
             title=f"{chosen_lbl} — Rata-rata ± Std ({n_runs} Run) & Sebaran Tiap Run",
-            yaxis_title=chosen_lbl, yaxis_range=[y_lo, y_hi], height=410,
+            xaxis=dict(automargin=True),
+            yaxis=dict(title=chosen_lbl, range=[y_lo, y_hi], automargin=True),
+            height=430,
+            margin=dict(l=60, r=30, t=65, b=65),
             template="plotly_dark", paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="#151E32",
         )
         st.plotly_chart(fig_cmp, use_container_width=True)
@@ -1780,20 +2126,35 @@ elif menu == "8. Model Comparison (A-E)":
             for mid in "ABCDE":
                 sub = runs_df[runs_df["Model"] == mid]
                 r_vals = [float(sub[c].mean() * 100) for c in radar_cols]
+                is_focus_model = mid == "D"
                 fig_rad.add_trace(
                     go.Scatterpolar(
-                        r=r_vals + [r_vals[0]], theta=radar_names + [radar_names[0]],
-                        name=f"Model {mid}", line=dict(color=MODEL_COLORS[mid], width=2.2),
+                        r=r_vals + [r_vals[0]],
+                        theta=radar_names + [radar_names[0]],
+                        mode="lines+markers+text" if is_focus_model else "lines+markers",
+                        text=([f"{v:.2f}%" for v in r_vals] + [""]) if is_focus_model else None,
+                        textposition="top center",
+                        textfont=dict(size=10, color="#2ecc71"),
+                        name=f"Model {mid} ({np.mean(r_vals):.2f}%)",
+                        line=dict(color=MODEL_COLORS[mid], width=2.4 if is_focus_model else 2.0),
+                        marker=dict(size=6, color=MODEL_COLORS[mid]),
                     )
                 )
             r_min = max(0.0, float(np.floor(runs_df[radar_cols].min().min() * 100 - 2.0)))
             fig_rad.update_layout(
                 title="Radar Profil Performa (Zoomed)",
-                polar=dict(bgcolor="#151E32", radialaxis=dict(visible=True, range=[r_min, 100])),
-                height=390, template="plotly_dark", paper_bgcolor="rgba(0,0,0,0)", legend=dict(orientation="h", y=-0.12),
+                polar=dict(
+                    bgcolor="#151E32",
+                    radialaxis=dict(visible=True, range=[r_min, 100.4], ticksuffix="%", dtick=1, tickfont=dict(size=9, color="#CBD5E1")),
+                    angularaxis=dict(tickfont=dict(size=11, color="#F8FAFC")),
+                ),
+                height=440,
+                margin=dict(l=70, r=70, t=65, b=85),
+                template="plotly_dark", paper_bgcolor="rgba(0,0,0,0)",
+                legend=dict(orientation="h", y=-0.16, x=0.5, xanchor="center"),
             )
             st.plotly_chart(fig_rad, use_container_width=True)
-            st.caption("Cara membaca: Skala radius di-zoom agar perbedaan tipis antar model terlihat jelas; garis makin keluar menandakan skor lebih tinggi.")
+            st.caption("Cara membaca: Skala radius di-zoom agar perbedaan tipis antar model terlihat jelas (label angka pada titik menunjukkan skor Model D); garis makin keluar menandakan skor lebih tinggi.")
 
         with rc2:
             eff_rows = []
@@ -1811,11 +2172,11 @@ elif menu == "8. Model Comparison (A-E)":
             eff_df = pd.DataFrame(eff_rows).set_index("ID")
             d_higher = eff_df.loc["D", "F1"] >= eff_df.loc["E", "F1"]
             pos_map = {
-                "A": "top center",
+                "A": "bottom center",
                 "B": "top center",
-                "C": "top center",
+                "C": "top right",
                 "D": "top left" if d_higher else "bottom left",
-                "E": "bottom right" if d_higher else "top right",
+                "E": "bottom left" if d_higher else "top left",
             }
             fig_eff = go.Figure()
             for mid in "ABCDE":
@@ -1825,8 +2186,10 @@ elif menu == "8. Model Comparison (A-E)":
                         x=[r["Params"]],
                         y=[r["F1"]],
                         mode="markers+text",
-                        text=[r["Model"]],
+                        text=[f"<b>{r['Model']}</b><br>{r['F1']:.2f}% ({r['Params']:,.0f})"],
                         textposition=pos_map[mid],
+                        textfont=dict(size=10, color="#F8FAFC"),
+                        cliponaxis=False,
                         marker=dict(size=max(16, r["Fitur"] * 2.2), color=MODEL_COLORS[mid], line=dict(color="#F8FAFC", width=1.5)),
                         hovertemplate=(
                             f"<b>{MODEL_FULL_NAMES[mid]}</b><br>"
@@ -1838,14 +2201,16 @@ elif menu == "8. Model Comparison (A-E)":
                     )
                 )
             p_min, p_max = float(eff_df["Params"].min()), float(eff_df["Params"].max())
-            p_pad = max(300.0, (p_max - p_min) * 0.18)
+            p_pad = max(750.0, (p_max - p_min) * 0.30)
             f_min, f_max = float(eff_df["F1"].min()), float(eff_df["F1"].max())
-            f_pad = max(0.6, (f_max - f_min) * 0.35)
+            f_pad = max(0.35, (f_max - f_min) * 0.45)
             fig_eff.update_layout(
                 title="Efisiensi Kompleksitas Model vs F1-Unstable",
-                xaxis=dict(title="Jumlah Bobot MLP (rata-rata)", range=[max(0, p_min - p_pad), p_max + p_pad]),
-                yaxis=dict(title="F1-Unstable (%)", range=[max(0, f_min - f_pad), min(100.5, f_max + f_pad)]),
-                height=390, template="plotly_dark", paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="#151E32",
+                xaxis=dict(title="Jumlah Bobot MLP (rata-rata)", range=[max(0, p_min - p_pad), p_max + p_pad], automargin=True),
+                yaxis=dict(title="F1-Unstable (%)", range=[max(0, f_min - f_pad), min(100.5, f_max + f_pad)], automargin=True),
+                height=440,
+                margin=dict(l=65, r=45, t=65, b=60),
+                template="plotly_dark", paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="#151E32",
             )
             st.plotly_chart(fig_eff, use_container_width=True)
             st.caption("Cara membaca: Posisi makin ke kiri-atas (bobot lebih sedikit, F1 lebih tinggi) menandakan arsitektur paling efisien; ukuran titik menunjukkan jumlah parameter input.")
@@ -1870,7 +2235,7 @@ elif menu == "8. Model Comparison (A-E)":
                     "Rata-rata FNR (%)": round(mean_fnr * 100, 2),
                     "Estimasi Insiden Lolos / Tahun": round(missed, 2),
                     "Potensi Kerugian (Juta Rp / Tahun)": round(loss_m, 1),
-                    "Label": f"Rp {loss_m:,.1f} Jt",
+                    "Label": f"Rp {loss_m:,.1f} Jt ({mean_fnr*100:.2f}%)",
                 }
             )
         fnr_df = pd.DataFrame(fnr_rows)
@@ -1882,7 +2247,10 @@ elif menu == "8. Model Comparison (A-E)":
         )
         fig_fnr.update_traces(textposition="outside", cliponaxis=False)
         fig_fnr.update_layout(
-            height=350, yaxis_range=[0, float(fnr_df["Potensi Kerugian (Juta Rp / Tahun)"].max()) * 1.18 + 1],
+            height=380,
+            xaxis=dict(automargin=True),
+            yaxis=dict(range=[0, float(fnr_df["Potensi Kerugian (Juta Rp / Tahun)"].max()) * 1.24 + 1], automargin=True),
+            margin=dict(l=60, r=30, t=65, b=70),
             paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="#151E32", showlegend=False,
         )
         st.plotly_chart(fig_fnr, use_container_width=True)
@@ -1907,23 +2275,30 @@ elif menu == "8. Model Comparison (A-E)":
 
     fig_cms = make_subplots(
         rows=1, cols=len(cm_models),
+        horizontal_spacing=0.05,
         subplot_titles=[f"{nm}<br>FNR={fnr*100:.2f}%" for nm, _, fnr in cm_models],
     )
     for idx_m, (nm, cm_val, _) in enumerate(cm_models, start=1):
         arr = np.array(cm_val)
+        arr_pct = arr / np.maximum(arr.sum(axis=1, keepdims=True), 1) * 100.0
+        arr_txt = np.array([[f"{int(c)}<br>({p:.1f}%)" for c, p in zip(rc, rp)] for rc, rp in zip(arr, arr_pct)])
         fig_cms.add_trace(
             go.Heatmap(
                 z=arr, x=["Unstable", "Stable"], y=["Unstable", "Stable"],
                 colorscale="Blues", showscale=False,
-                text=arr.astype(str), texttemplate="%{text}", textfont={"size": 12},
+                text=arr_txt, texttemplate="%{text}", textfont={"size": 11},
                 hovertemplate=f"<b>{nm}</b><br>Aktual: %{{y}}<br>Prediksi: %{{x}}<br>Jumlah: %{{z}}<extra></extra>",
             ),
             row=1, col=idx_m,
         )
-        fig_cms.update_yaxes(autorange="reversed", row=1, col=idx_m)
-        fig_cms.update_xaxes(title_text="Prediksi", row=1, col=idx_m)
+        fig_cms.update_yaxes(autorange="reversed", showticklabels=(idx_m == 1), automargin=True, row=1, col=idx_m)
+        fig_cms.update_xaxes(title_text="Prediksi", automargin=True, row=1, col=idx_m)
     fig_cms.update_yaxes(title_text="Aktual", row=1, col=1)
-    fig_cms.update_layout(height=325, template="plotly_dark", paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="#151E32", margin=dict(l=20, r=20, t=55, b=35))
+    fig_cms.update_annotations(font_size=13)
+    fig_cms.update_layout(
+        height=370, template="plotly_dark", paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="#151E32",
+        margin=dict(l=80, r=25, t=70, b=65),
+    )
     st.plotly_chart(fig_cms, use_container_width=True)
 
     with st.expander("Lihat Kurva ROC / Precision-Recall & Confusion Matrix Agregat Seluruh Run (Gambar Laporan)"):
